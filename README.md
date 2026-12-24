@@ -1,71 +1,103 @@
-markdown# Daily News Pipeline — Telegram Bot
+<picture>
+  <source media="(max-width: 600px)" srcset="docs/capa-m.svg">
+  <img src="docs/capa.svg" width="100%" alt="Daily News Pipeline: notícias da newsletter, direto no Telegram">
+</picture>
 
-Pipeline automatizado que coleta newsletters financeiras por email,
-extrai as notícias, armazena em banco de dados local e as disponibiliza
-via bot do Telegram.
+O programa lê os e-mails de uma newsletter financeira, separa as notícias e guarda tudo num banco local. Depois, um **bot do Telegram** mostra e busca essas notícias.
 
-## Sobre
+`Python` · `python-telegram-bot` · `imap-tools` · `BeautifulSoup` · `SQLite` · `python-dotenv`
 
-O sistema lê emails de uma newsletter financeira via IMAP, faz o parse
-do HTML para extrair títulos e corpo das notícias, salva tudo no SQLite
-ignorando duplicatas, e expõe os dados por meio de um bot do Telegram
-com comandos de busca.
+<p align="center">
+  <img src="docs/mensagens.png" width="420" alt="Conversa com o bot respondendo ao comando /hoje com duas notícias">
+</p>
 
-## Tecnologias
+<sub>Os textos saíram do código do projeto, a partir de um e-mail inventado. A imagem é uma representação, não uma captura do Telegram.</sub>
 
-- Python
-- python-telegram-bot
-- imap-tools (leitura de emails via IMAP)
-- BeautifulSoup (parse de HTML)
-- SQLite
-- python-dotenv (variáveis de ambiente)
+## O problema
+
+A newsletter chega por e-mail, um dia depois do outro. Achar uma notícia antiga é abrir e-mail por e-mail. Aqui elas ficam num lugar só, com busca por palavra e por data.
 
 ## Como funciona
-Email (newsletter) → Email.py → SQLite → bot_telegram.py → Telegram
 
-1. `Email.py` conecta ao Gmail via IMAP, busca emails do remetente
-   configurado e extrai as notícias do HTML
-2. `Banco_De_Dados.py` persiste as notícias no SQLite, ignorando duplicatas
-3. `bot_telegram.py` sobe o bot e responde comandos consultando o banco
-4. `consultar_noticia.py` permite consultar as notícias direto pelo terminal
+```mermaid
+flowchart TD
+    A["E-mail da newsletter"] --> B["Email.py lê via IMAP"]
+    B --> C["Separa as notícias pelos títulos do HTML"]
+    C --> D["SQLite, sem repetir notícia"]
+    D --> E["bot_telegram.py"]
+    E --> F["Telegram"]
+    D --> G["consultar_noticia.py, no terminal"]
+```
 
-## Comandos do bot
+| Comando do bot | O que faz |
+|---|---|
+| `/start` | Mostra o menu |
+| `/hoje` | Mostra as notícias da data mais recente |
+| `/buscar [palavra]` | Busca no título e no texto |
+| `/data AAAA-MM-DD` | Mostra as notícias de um dia |
 
-| Comando | Descrição |
-|---------|-----------|
-| `/start` | Exibe o menu de comandos |
-| `/hoje` | Mostra as notícias mais recentes |
-| `/buscar [palavra]` | Busca notícias por palavra-chave |
-| `/data [AAAA-MM-DD]` | Busca notícias de uma data específica |
+## Decisões técnicas
+
+| Decisão | Por quê |
+|---|---|
+| Notícias guardadas em SQLite | A busca não depende de abrir o e-mail de novo |
+| Data e título não podem se repetir no banco | Dá para rodar a coleta várias vezes |
+| Coleta e bot são programas separados | O bot só consulta o banco |
+| Mensagens longas são divididas | O Telegram limita o tamanho de cada mensagem |
+| Senhas e token no arquivo `.env` | Não ficam escritos no código |
 
 ## Como rodar
 
-Crie um arquivo `.env` na raiz do projeto:
-TELEGRAM_BOT_TOKEN=seu_token_aqui
-EMAIL_USUARIO=seu_email@gmail.com
-EMAIL_SENHA=sua_senha_de_app_aqui
+Precisa de Python, de um token de bot (criado no [@BotFather](https://t.me/BotFather)) e de uma [senha de app do Gmail](https://support.google.com/accounts/answer/185833).
 
 ```bash
 git clone https://github.com/ArthurFigg/daily-news-pipeline-telegram.git
-cd daily-news-pipeline-telegram/telegram_noticias
+cd daily-news-pipeline-telegram
+```
 
+Crie um arquivo `.env` nessa pasta:
+
+```env
+TELEGRAM_BOT_TOKEN=seu_token_aqui
+EMAIL_USUARIO=seu_email@gmail.com
+EMAIL_SENHA=sua_senha_de_app_aqui
+```
+
+Crie o ambiente:
+
+```bash
 python -m venv venv
-venv\Scripts\activate  # Windows
-source venv/bin/activate  # Mac/Linux
-
+venv\Scripts\activate       # Windows
+source venv/bin/activate    # Mac/Linux (use só a linha do seu sistema)
 pip install python-telegram-bot imap-tools beautifulsoup4 python-dotenv
+```
 
-# Primeiro, colete as notícias do email:
+Entre na pasta do código, colete as notícias e suba o bot:
+
+```bash
+cd telegram_noticias
 python Email.py
-
-# Depois, suba o bot:
 python bot_telegram.py
 ```
 
-## Aprendizados
+Rode os comandos de dentro de `telegram_noticias`, porque o banco é criado na pasta atual.
 
-- Leitura de emails via protocolo IMAP com imap-tools
-- Parse de HTML de newsletters com BeautifulSoup
-- Pipeline de dados: coleta → transformação → persistência → consumo
-- Criação de bot funcional com python-telegram-bot
-- Uso de variáveis de ambiente com dotenv para proteger credenciais
+O remetente da newsletter está fixo em `Email.py`, na linha `REMETENTE_DAS_NOTICIAS`. A separação das notícias foi feita para o HTML dela.
+
+## Testes
+
+O projeto ainda não tem testes automatizados.
+
+## Limites
+
+- No `/hoje`, o cabeçalho mostra "Data desconhecida" no lugar da data.
+- Listas podem aparecer repetidas no texto da notícia, como na imagem acima.
+- Uma notícia longa com certo formato de parágrafos pode travar a divisão da mensagem.
+- Símbolos como `*` e `_` soltos no texto podem fazer o Telegram recusar a mensagem.
+- A coleta relê todos os e-mails do remetente a cada vez e os marca como lidos.
+- A coleta é manual: não há agendamento.
+- O bot responde a qualquer pessoa que o encontre.
+
+---
+
+<sub><a href="https://github.com/ArthurFigg">ver o perfil</a></sub>
